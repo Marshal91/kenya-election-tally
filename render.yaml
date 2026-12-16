@@ -1,0 +1,10 @@
+services:
+  - type: web
+    runtime: static
+    name: kenya-election-tally
+    buildCommand: echo "no build needed"
+    staticPublishPath: .
+    headers:
+      - path: /results.csv
+        name: Cache-Control
+        value: no-store
