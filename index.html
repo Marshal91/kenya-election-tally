@@ -29,9 +29,9 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}.chip input[
 .tr{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) minmax(0,1fr);gap:6px 16px;margin-top:10px;align-items:start}@media(max-width:700px){.tr{grid-template-columns:minmax(0,1fr)}}
 .tr small{color:var(--mute);display:block}.meter{position:relative;height:12px;background:var(--line);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%}.meter u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
 </style>
-<style>section.res.card:has(#cl),#extra,#ent{display:none!important}</style></head><body><main>
+<style>body:not(.edit) section.res.card:has(#cl),body:not(.edit) #extra,body:not(.edit) #ent{display:none!important}#mine:empty{display:none}#mine{font-weight:700}</style></head><body><main>
 <h1>Kenya election tally</h1>
-<p>As at 8 December 2026, from the IEBC release of 15 December 2026. Unofficial prototype: results come from the linked data feed and are not IEBC declarations.</p><p id="fd" role="status"></p>
+<p>As at 8 December 2026, from the IEBC release of 15 December 2026. Unofficial prototype: results come from the published data feed or from figures typed in on this device, and are not IEBC declarations.</p><p id="fd" role="status"></p><p><button id="edit" aria-pressed="false">Enter figures manually</button> <button id="reset" hidden>Discard my entries</button></p><p id="mine" role="status"></p>
 <div class="bar" role="group"><button id="vr" aria-pressed="true">Registration</button><button id="vt" aria-pressed="false">Presidential results</button><button id="csv" hidden>Download CSV</button><span id="st" style="color:var(--mute)"></span></div>
 <section class="card res" hidden><b>Candidates</b><div id="cl" class="bar"></div><form id="cf" class="bar"><input id="nm" placeholder="Candidate name" maxlength="60" required><input id="pt" placeholder="Party or coalition" maxlength="40"><input id="co" type="color" value="#d0a000" aria-label="Candidate colour"><button>Add candidate</button></form></section>
 <section class="card res" hidden><b>Road to State House</b><div id="trk"></div></section>
@@ -75,7 +75,7 @@ function draw(){
  $('#jump').value=cty||'';
 }
 function go(k){cty=k||null;sel=null;closeEntry();$('#tip').style.display='none';draw()}
-function pick(k){if(cty){sel=sel==k?null:k;draw();if(false)openEntry(sel)}else go(k)}
+function pick(k){if(cty){sel=sel==k?null:k;draw();if(mode=='r')openEntry(sel)}else go(k)}
 $('#jump').innerHTML='<option value="">Choose a county…</option>'+[...C].sort((a,b)=>a.n.localeCompare(b.n)).map(r=>`<option value="${r.k}">${r.n}</option>`).join('');
 $('#jump').onchange=e=>go(e.target.value);$('#home').onclick=()=>go();
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{met=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x==b));draw()});
@@ -107,15 +107,15 @@ function drawR(){
  $('#kp').innerHTML=[['Constituencies in',geo+' / '+total],['Valid votes',F(A.valid)],['Rejected',F(A.rej)],['Turnout where reported',pct(home.valid+home.rej,home.reg)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
  tracker();
  const ranked=[...cands].sort((p,q)=>(A.v[q.id]||0)-(A.v[p.id]||0));
- $('#sum').innerHTML=!cands.length?'<p>No results in the feed yet.</p>':`<table><thead><tr><th>Candidate</th><th>Votes</th><th>Share</th>${cty?'':'<th>Counties ≥25%</th>'}</tr></thead><tbody>${ranked.map(c=>`<tr><td><span class="dot" style="background:${c.color}"></span>${esc(c.name)} <small>${esc(c.party)}</small></td><td>${F(A.v[c.id]||0)}</td><td>${pct(A.v[c.id]||0,A.valid)}</td>${cty?'':`<td>${C.filter(x=>{const a=agg(keysOf(x.k));return a.valid&&(a.v[c.id]||0)/a.valid>=.25}).length} / 47</td>`}</tr>`).join('')}</tbody></table>${cty?'':'<p>Outright win needs more than half of votes and at least 25% in 24 counties. Figures are provisional until all results are in.</p>'}`;
- $('#hd').innerHTML=`<th>${cty?'Constituency':'County'}</th><th>In</th>${cands.map(c=>`<th>${esc(c.name)}</th>`).join('')}`;
+ $('#sum').innerHTML=!cands.length?'<p>Add candidates above to start.</p>':`<table><thead><tr><th>Candidate</th><th>Votes</th><th>Share</th>${cty?'':'<th>Counties ≥25%</th>'}</tr></thead><tbody>${ranked.map(c=>`<tr><td><span class="dot" style="background:${c.color}"></span>${esc(c.name)} <small>${esc(c.party)}</small></td><td>${F(A.v[c.id]||0)}</td><td>${pct(A.v[c.id]||0,A.valid)}</td>${cty?'':`<td>${C.filter(x=>{const a=agg(keysOf(x.k));return a.valid&&(a.v[c.id]||0)/a.valid>=.25}).length} / 47</td>`}</tr>`).join('')}</tbody></table>${cty?'':'<p>Outright win needs more than half of votes and at least 25% in 24 counties. Figures are provisional until all results are in.</p>'}`;
+ $('#hd').innerHTML=`<th>${cty?'Constituency (tap to enter)':'County'}</th><th>In</th>${cands.map(c=>`<th>${esc(c.name)}</th>`).join('')}`;
  $('#tb').innerHTML=U.sort((p,q)=>p.r.n.localeCompare(q.r.n)).map(({r,a,of})=>`<tr tabindex="0" data-k="${r.k}" class="${sel==r.k?'on':''}"><td>${esc(r.n)}</td><td>${a.n}/${of}</td>${cands.map(c=>`<td>${a.n?F(a.v[c.id]||0):'–'}</td>`).join('')}</tr>`).join('');
  $('#jump').value=cty||'';
 }
 function tracker(){
  const N=agg(allKeys()),co=C.map(x=>{const k=keysOf(x.k),a=agg(k);return{a,full:a.n==k.length}}),all=N.n==292;
  const ranked=[...cands].sort((p,q)=>(N.v[q.id]||0)-(N.v[p.id]||0)),need=N.valid?Math.floor(N.valid/2)+1:0;
- $('#trk').innerHTML=!cands.length?'<p>No candidates in the feed yet.</p>':ranked.map(c=>{const v=N.v[c.id]||0,share=N.valid?100*v/N.valid:0;
+ $('#trk').innerHTML=!cands.length?'<p>Add candidates to see the trackers.</p>':ranked.map(c=>{const v=N.v[c.id]||0,share=N.valid?100*v/N.valid:0;
   const hit=co.filter(x=>x.a.valid&&4*(x.a.v[c.id]||0)>=x.a.valid),n=hit.length,fin=hit.filter(x=>x.full).length,won=co.filter(x=>x.full&&lead(x.a)?.id==c.id).length;
   const over=need&&v>=need;
   return`<div class="tr"><div><span class="dot" style="background:${c.color}"></span><b>${esc(c.name)}</b><small>${won} ${won==1?"county":"counties"} won</small></div>

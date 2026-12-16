@@ -18,6 +18,11 @@ The site re-reads `feedUrl` (config.js) every 30 seconds.
 - Shared entry: import results.csv into Google Sheets, then File > Share > Publish to web > CSV, and paste that link into `feedUrl`. Published sheets can lag by a few minutes.
 - Automated: your system serves CSV with the same columns (allow cross-origin requests if on another domain).
 
+## Typing figures on the site
+"Enter figures manually" accepts vote numbers or percentages per constituency.
+Entries stay in that browser only and override the feed there. Nobody else sees them.
+To publish them: Download CSV, then replace results.csv in this repository.
+
 ## Columns
 Candidate columns are every column between `Registered` and `Total valid`; rename or add freely.
 Cells are vote counts, or percentages such as `45.2%` (then `Total valid` is required).
