@@ -35,6 +35,15 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}.chip input[
 <div class="bar" role="group"><button id="vr" aria-pressed="true">Registration</button><button id="vt" aria-pressed="false">Presidential results</button><button id="csv" hidden>Download CSV</button><span id="st" style="color:var(--mute)"></span></div>
 <section class="card res" hidden><b>Candidates</b><div id="cl" class="bar"></div><form id="cf" class="bar"><input id="nm" placeholder="Candidate name" maxlength="60" required><input id="pt" placeholder="Party or coalition" maxlength="40"><input id="co" type="color" value="#d0a000" aria-label="Candidate colour"><button>Add candidate</button></form></section>
 <section class="card res" hidden><b>Road to State House</b><div id="trk"></div></section>
+<section class="card res" hidden><b>Votes needed to win</b><div class="bar"><label>Assumed turnout % <input id="ta" type="number" min="1" max="100" step="0.1" value="65" style="width:6em"></label></div><p id="need"></p><p id="out" aria-live="polite"></p></section>
+<section class="card res" hidden><details><summary><b>Election rules and dates</b> <span id="cd"></span></summary><ul>
+<li><b>Election day:</b> Tuesday 10 August 2027. No opinion poll results may be published from 5 to 10 August.</li>
+<li><b>First-round win (Art. 138(4)):</b> more than half of all votes cast and at least 25% in at least 24 of 47 counties. Rejected ballots are not counted (Supreme Court, 2013, 2017 and 2022).</li>
+<li><b>Declaration (Art. 138(10)):</b> within 7 days of the election, so by 17 August.</li>
+<li><b>No winner (Art. 138(5)):</b> a fresh election within 30 days (by 9 September), in general between the top two.</li>
+<li><b>Petition (Art. 140):</b> filed in the Supreme Court within 7 days of the declaration and decided within 14 days. If the election is annulled, a fresh one follows within 60 days.</li>
+<li><b>Results forms:</b> 34A (polling station), 34B (constituency), 34C (national). The High Court held on 22 September 2026 that the IEBC may tally and verify constituency results nationally but may not alter them.</li>
+<li><b>Only the IEBC declares results.</b> This tally is unofficial.</li></ul></details></section>
 <div class="bar"><button id="home">All Kenya</button><select id="jump" aria-label="Choose county"></select>
 <span style="flex:1"></span><button data-m="t" aria-pressed="true">Total voters</button><button data-m="y">18–35 share</button><button data-m="f">Female share</button><button data-m="d">Change since 2022</button></div>
 <div class="grid"><section class="card"><h2 id="mt" style="margin:0;font-size:16px"></h2><svg id="map" role="img" aria-label="Map"></svg><div class="leg"><span id="lo"></span><i></i><span id="hi"></span></div></section>
@@ -119,8 +128,25 @@ function tracker(){
   const hit=co.filter(x=>x.a.valid&&4*(x.a.v[c.id]||0)>=x.a.valid),n=hit.length,fin=hit.filter(x=>x.full).length,won=co.filter(x=>x.full&&lead(x.a)?.id==c.id).length;
   const over=need&&v>=need;
   return`<div class="tr"><div><span class="dot" style="background:${c.color}"></span><b>${esc(c.name)}</b><small>${won} ${won==1?"county":"counties"} won</small></div>
-<div>50% + 1: <b>${share.toFixed(2)}%</b> ${over?'✓':''}<div class="meter"><i style="width:${share}%;background:${c.color}"></i><u style="left:50%"></u></div><small>${!N.valid?'No votes yet':over?`${F(v-need+1)} above half of votes counted`:`${F(need-v)} short of half of votes counted`}</small></div>
+<div>50% + 1: <b>${share.toFixed(2)}%</b> ${over?'✓':''}<div class="meter"><i style="width:${share}%;background:${c.color}"></i><u style="left:50%"></u></div><small>${!N.valid?'No votes yet':`${F(v)} votes; ${F(need)} needed of ${F(N.valid)} counted · ${over?F(v-need)+' to spare':F(need-v)+' short'}`}</small></div>
 <div>25% in 24 counties: <b>${n} / 24</b> ${n>=24?'✓':''}<div class="meter"><i style="width:${Math.min(100,n/24*100)}%;background:${c.color}"></i></div><small>${fin} in fully reported counties · ${n>=24?'target reached':(24-n)+' more needed'}</small></div></div>`}).join('')+`<p>${all?'All entries are in.':'Provisional: '+N.n+' of 292 entries in (290 constituencies, diaspora, prisons). Positions can change.'} Both tests must be met to win in the first round.</p>`;
+ outlook(N,ranked,all);
+}
+function outlook(N,ranked,all){
+ const t=Math.min(100,Math.max(0,Number($('#ta').value)||0)),REG=C.reduce((q,r)=>q+r.t,0),cast=Math.round(REG*t/100);
+ $('#need').innerHTML=`At ${t}% turnout of ${F(REG)} registered, about <b>${F(cast)}</b> people would vote, so 50% + 1 is about <b>${F(Math.floor(cast/2)+1)}</b> votes. The law measures it against votes cast, not the register, so the final figure depends on turnout.`;
+ const open=list=>list.reduce((q,k)=>q+(RS[k]?0:S.find(r=>r.k==k).t),0);
+ // most ballots still to come; 16,774 covers diaspora and prisons until both are entered
+ const left=open(S.map(r=>r.k))+(RS.x1&&RS.x2?0:16774);
+ const counties=c=>C.filter(x=>{const k=keysOf(x.k),a=agg(k);return a.valid&&4*(a.v[c.id]||0)>=a.valid+open(k)}).length;
+ const passes=c=>{const v=N.v[c.id]||0;return N.valid&&2*v>N.valid&&C.filter(x=>{const a=agg(keysOf(x.k));return a.valid&&4*(a.v[c.id]||0)>=a.valid}).length>=24};
+ const sure=ranked.find(c=>2*(N.v[c.id]||0)>N.valid+left&&counties(c)>=24),now=ranked.find(passes),two=ranked.slice(0,2).map(c=>esc(c.name)).join(' and ');
+ let m='';
+ if(!N.valid||!cands.length)m='No votes entered yet.';
+ else if(sure)m=`<b>${esc(sure.name)} has passed both tests whatever the remaining votes are</b>, on the figures entered.`;
+ else if(all)m=now?`<b>${esc(now.name)} meets both tests</b> on the figures entered.`:`<b>No candidate meets both tests.</b> A fresh election would follow within 30 days, between ${two}.`;
+ else m=(now?`<b>${esc(now.name)} currently meets both tests</b>, but this can still change.`:`<b>No candidate currently meets both tests.</b> If it stayed this way there would be a run-off between ${two}.`)+` Up to ${F(left)} registered voters are in places not yet reported.`;
+ $('#out').innerHTML=m;
 }
 function tipR(e,r){const a=agg(cty?[r.k]:keysOf(r.k)),t=$('#tip');t.innerHTML=`<b>${esc(r.n)}</b><br>`+(a.n?cands.map(c=>`${esc(c.name)}: ${pct(a.v[c.id]||0,a.valid)}`).join('<br>'):'Not reported');t.style.display='block';t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+'px';t.style.top=e.clientY+12+'px'}
 function closeEntry(){openK=null;dirty=false;$('#ent').hidden=true}
@@ -128,35 +154,43 @@ function openEntry(k){if(!k)return closeEntry();openK=k;dirty=false;const f=$('#
  if(!db){f.innerHTML='<p>Saving is not available in this view.</p>';return}
  if(!cands.length){f.innerHTML='<p>Add candidates first.</p>';return}
  const u=d.unit=='pct'?'pct':'num';
- f.innerHTML=`<b>${esc(nameOf(k))}</b>${s?` <small>${F(s.t)} registered</small>`:''}<label><span>Enter as</span><select name="unit"><option value="num">Numbers</option><option value="pct">Percentages</option></select></label><label class="pc"><span>Total valid votes</span><input type="number" name="valid" min="0" step="1" inputmode="numeric"></label>${cands.map(c=>`<label><span>${esc(c.name)} <small class="pc">%</small></span><input type="number" min="0" inputmode="decimal" name="${c.id}"></label>`).join('')}<label><span>Rejected ballots</span><input type="number" name="rej" min="0" step="1" inputmode="numeric" value="${d.rejected??''}" required></label><p id="chk" aria-live="polite"></p><label><span>Status</span><select name="status"><option>Provisional</option><option ${d.status=='Verified'?'selected':''}>Verified</option></select></label><label><span>Source (e.g. Form 34B)</span><input name="src" maxlength="120" value="${esc(d.source)}"></label><div class="bar"><button>Save</button><button type="button" id="cancel">Close</button><button type="button" id="del">Clear result</button></div><p id="msg"></p>`;
- const el=f.elements;el.unit.value=u;el.valid.value=d.valid??'';
+ f.innerHTML=`<b>${esc(nameOf(k))}</b>${s?` <small>${F(s.t)} registered</small>`:''}<label><span>Enter as</span><select name="unit"><option value="num">Numbers</option><option value="pct">Percentages</option></select></label>${s?'<label class="pc"><span>Total given as</span><select name="tm"><option value="t">Turnout (% of registered)</option><option value="n">Valid votes (number)</option></select></label>':''}<label class="pc"><span id="vl">Total valid votes</span><input type="number" name="valid" min="0" step="any" inputmode="decimal"></label>${cands.map(c=>`<label><span>${esc(c.name)} <small class="pc">%</small></span><input type="number" min="0" inputmode="decimal" name="${c.id}"></label>`).join('')}<label><span>Rejected ballots</span><input type="number" name="rej" min="0" step="1" inputmode="numeric" value="${d.rejected??''}" required></label><p id="chk" aria-live="polite"></p><label><span>Status</span><select name="status"><option>Provisional</option><option ${d.status=='Verified'?'selected':''}>Verified</option></select></label><label><span>Source (e.g. Form 34B)</span><input name="src" list="srcs" maxlength="120" value="${esc(d.source)}"><datalist id="srcs"><option value="Form 34B (constituency)"><option value="Form 34A (polling station totals)"><option value="Agent report"><option value="Media report"></datalist></label><div class="bar"><button>Save</button><button type="button" id="cancel">Close</button><button type="button" id="del">Clear result</button></div><p id="msg"></p>`;
+ const el=f.elements;el.unit.value=u;if(el.tm)el.tm.value=(d.unit=='pct'&&d.turnout==null)?'n':'t';el.valid.value=(el.tm&&el.tm.value=='t'?d.turnout:d.valid)??'';
  for(const c of cands)el[c.id].value=(u=='pct'?(d.pct||{}):(d.votes||{}))[c.id]??'';
  applyUnit(u);check();
+ const asT=()=>el.tm&&el.tm.value=='t',share=c=>+(100*c/s.t).toFixed(4);
  el.unit.onchange=()=>{const to=el.unit.value,vals=cands.map(c=>el[c.id].value),filled=vals.every(v=>v!=='');
-  if(filled){const sum=vals.reduce((a,v)=>a+Number(v),0),T=to=='pct'?sum:Number(el.valid.value);if(to=='pct')el.valid.value=sum;cands.forEach((c,i)=>el[c.id].value=to=='pct'?(T?+(100*vals[i]/T).toFixed(2):0):Math.floor(vals[i]*T/100))}
+  if(filled){const sum=vals.reduce((a,v)=>a+Number(v),0),rej=Number(el.rej.value);
+   if(to=='pct'){el.valid.value=asT()?share(sum+rej):sum;cands.forEach((c,i)=>el[c.id].value=sum?+(100*vals[i]/sum).toFixed(2):0)}
+   else{const T=asT()?Math.max(0,Math.round(Number(el.valid.value)*s.t/100)-rej):Number(el.valid.value);cands.forEach((c,i)=>el[c.id].value=Math.floor(vals[i]*T/100))}}
   else cands.forEach(c=>el[c.id].value='');
   applyUnit(to);check()};
+ if(el.tm)el.tm.onchange=()=>{const v=el.valid.value,rej=Number(el.rej.value);if(v!=='')el.valid.value=asT()?share(Number(v)+rej):Math.max(0,Math.round(v*s.t/100)-rej);applyUnit('pct');check()};
  $('#cancel').onclick=closeEntry;
  let armed=false;$('#del').onclick=async e=>{if(!armed){armed=true;e.target.textContent='Tap again to clear';return}try{await db.doc('results/'+k).delete();closeEntry()}catch(x){$('#msg').textContent='Could not clear. You may not have edit access.'}};
  f.scrollIntoView({block:'nearest'})}
-function applyUnit(u){const el=$('#ent').elements,p=u=='pct';$('#ent').querySelectorAll('.pc').forEach(x=>x.hidden=!p);el.valid.required=p;
+function applyUnit(u){const el=$('#ent').elements,p=u=='pct';$('#ent').querySelectorAll('.pc').forEach(x=>x.hidden=!p);el.valid.required=p;const t=el.tm&&el.tm.value=='t';if(t)el.valid.max='100';else el.valid.removeAttribute('max');$('#vl').textContent=t?'Turnout %':'Total valid votes';
  for(const c of cands){const i=el[c.id];i.required=true;i.step=p?'0.01':'1';if(p)i.max='100';else i.removeAttribute('max')}}
 function read(){const el=$('#ent').elements,pct=el.unit.value=='pct',raw=cands.map(c=>Number(el[c.id].value)),rej=Number(el.rej.value),s=S.find(r=>r.k==openK),sum=raw.reduce((a,b)=>a+b,0);
- const valid=pct?Number(el.valid.value):sum,cast=valid+rej;let err='';
- if([...raw,rej,valid].some(v=>v<0))err='Figures cannot be negative.';
+ const to=pct&&el.tm&&el.tm.value=='t'?Number(el.valid.value):null,valid=to!=null?Math.max(0,Math.round(to*s.t/100)-rej):pct?Number(el.valid.value):sum,cast=valid+rej;let err='';
+ if([...raw,rej,valid,to??0].some(v=>v<0))err='Figures cannot be negative.';
+ else if(to>100)err='Turnout cannot exceed 100%.';
+ else if(to!=null&&el.valid.value!==''&&rej>Math.round(to*s.t/100))err='Rejected ballots exceed the ballots that turnout gives.';
  else if(pct&&sum>100.001)err=`Percentages add up to ${+sum.toFixed(2)}%. They cannot exceed 100%.`;
  else if(s&&cast>s.t)err=`${F(cast)} ballots is more than the ${F(s.t)} registered voters.`;
  let n=raw;
  if(pct){const ex=raw.map(v=>v*valid/100);n=ex.map(v=>Math.floor(v+1e-9));let left=Math.min(valid,Math.round(ex.reduce((a,b)=>a+b,0)))-n.reduce((a,b)=>a+b,0);
   ex.map((v,i)=>[v-n[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){n[i]++;left--}})}
- return{pct,raw,rej,valid,sum,cast,err,n,s}}
+ return{pct,raw,rej,valid,sum,cast,err,n,s,to}}
 function check(){const el=$('#ent').elements;if(!el.unit)return;const r=read(),c=$('#chk');
  c.style.color=r.err?'#c0392b':'var(--mute)';
- c.textContent=r.err||(r.pct?`Total ${+r.sum.toFixed(2)}% · `+cands.map((x,i)=>`${x.name}: ${F(r.n[i])}`).join(', '):`${F(r.cast)} ballots`)+(r.s?` · turnout ${pct(r.cast,r.s.t)}`:'')}
+ c.textContent=r.err||(r.pct?(r.to!=null?`${r.to}% turnout = ${F(r.cast)} ballots (${F(r.valid)} valid) · `:'')+`Candidates total ${+r.sum.toFixed(2)}% · `+cands.map((x,i)=>`${x.name}: ${F(r.n[i])}`).join(', '):`${F(r.cast)} ballots`)+(r.s?` · turnout ${pct(r.cast,r.s.t)}`:'')}
+$('#ta').oninput=()=>tracker();
+$('#cd').textContent=(()=>{const d=Math.ceil((Date.parse('2027-08-10T06:00:00+03:00')-Date.now())/864e5);return d>0?`· ${d} days to election day`:''})();
 $('#ent').oninput=()=>{dirty=true;check()};
 $('#ent').onsubmit=async e=>{e.preventDefault();const k=openK,el=e.target.elements,r=read();if(r.err){$('#msg').textContent='Not saved. '+r.err;return}
  const votes={},p={};cands.forEach((c,i)=>{votes[c.id]=r.n[i];if(r.pct)p[c.id]=r.raw[i]});
- $('#msg').textContent='Saving…';try{await db.doc('results/'+k).set({votes,rejected:r.rej,unit:r.pct?'pct':'num',...(r.pct?{valid:r.valid,pct:p}:{}),status:el.status.value,source:el.src.value,at:new Date().toISOString()});dirty=false;$('#msg').textContent='Saved.'}catch(x){$('#msg').textContent='Not saved. Check your connection and edit access.'}};
+ $('#msg').textContent='Saving…';try{await db.doc('results/'+k).set({votes,rejected:r.rej,unit:r.pct?'pct':'num',...(r.pct?{valid:r.valid,pct:p,...(r.to!=null?{turnout:r.to}:{})}:{}),status:el.status.value,source:el.src.value,at:new Date().toISOString()});dirty=false;$('#msg').textContent='Saved.'}catch(x){$('#msg').textContent='Not saved. Check your connection and edit access.'}};
 $('#extra').onclick=e=>{const k=e.target.dataset.x;if(k)openEntry(k)};
 function chips(){$('#cl').innerHTML=cands.map(c=>`<span class="chip"><input type="color" value="${c.color}" data-col="${esc(c.id)}" aria-label="Colour for ${esc(c.name)}">${esc(c.name)} <button data-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">✕</button></span>`).join('')||(candReady?'None yet.':'Loading…')}
 async function saveC(list){try{await db.doc('meta/candidates').set({list})}catch(x){$('#st').textContent='Not saved. Check your edit access.'}}

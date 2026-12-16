@@ -19,8 +19,9 @@ function load(text){
   if(cells.every(v=>v===''))continue;
   const k=code[norm(name)],num=v=>v===''?0:Number(String(v).replace(/,/g,''));
   if(!k){bad.push(name+': unknown constituency');continue}
-  const pct=cells.some(v=>v.endsWith('%'));let valid=num((r[to]||'').trim());
+  const pct=cells.some(v=>v.endsWith('%')),tv=(r[to]||'').trim();let valid=num(tv.replace('%',''));
   let n=cells.map(v=>num(v.replace('%','')));const rej=num((r[col('Rejected')]||'').trim());
+  if(tv.endsWith('%')){if(!D.cn[k]||!(valid>=0&&valid<=100)){bad.push(name+': turnout must be 0 to 100%, for a constituency');continue}valid=Math.max(0,Math.round(valid*D.cn[k][2][8]/100)-rej)}
   if([...n,valid,rej].some(v=>!Number.isFinite(v)||v<0)){bad.push(name+': not a valid number');continue}
   if(pct){const s=n.reduce((a,b)=>a+b,0);if(s>100.001){bad.push(name+': percentages exceed 100%');continue}
    if(!valid){bad.push(name+': percentages need Total valid');continue}n=n.map(p=>Math.floor(p*valid/100))}

@@ -25,7 +25,7 @@ To publish them: Download CSV, then replace results.csv in this repository.
 
 ## Columns
 Candidate columns are every column between `Registered` and `Total valid`; rename or add freely.
-Cells are vote counts, or percentages such as `45.2%` (then `Total valid` is required).
+Cells are vote counts, or percentages such as `45.2%` (then `Total valid` is required: a number, or turnout such as `65%` of registered voters).
 Rows that break the checks are left out and listed at the top of the page.
 Keep constituency names as in the template.
 
